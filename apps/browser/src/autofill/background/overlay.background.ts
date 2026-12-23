@@ -247,7 +247,7 @@ export class OverlayBackground implements OverlayBackgroundInterface {
   private readonly inlineMenuButtonPortMessageHandlers: InlineMenuButtonPortMessageHandlers = {
     triggerDelayedAutofillInlineMenuClosure: () => this.startInlineMenuDelayedClose$.next(),
     autofillInlineMenuButtonClicked: ({ port }) => this.handleInlineMenuButtonClicked(port),
-    autofillInlineMenuBlurred: () => this.checkInlineMenuListFocused(),
+    autofillInlineMenuBlurred: ({ port }) => this.checkInlineMenuFocused(port.sender),
     redirectAutofillInlineMenuFocusOut: ({ message, port }) =>
       this.redirectInlineMenuFocusOut(message, port),
     updateAutofillInlineMenuColorScheme: () => this.updateInlineMenuButtonColorScheme(),
@@ -2693,8 +2693,8 @@ export class OverlayBackground implements OverlayBackgroundInterface {
 
   /**
    * Handles the inline menu button being clicked. If the user is not authenticated,
-   * the vault will be unlocked. If the user is authenticated, the inline menu will
-   * be opened.
+   * the vault will be unlocked. If the user is authenticated, the inline menu list
+   * will be toggled. The button stays in place so that the user can open the list again.
    *
    * @param port - The port of the inline menu button
    */
@@ -2707,9 +2707,19 @@ export class OverlayBackground implements OverlayBackgroundInterface {
       return;
     }
 
-    if (port.sender) {
-      await this.openInlineMenu(port.sender, true);
+    if (!port.sender) {
+      return;
     }
+
+    if (this.isInlineMenuListVisible) {
+      this.closeInlineMenu(port.sender, {
+        forceCloseInlineMenu: true,
+        overlayElement: AutofillOverlayElement.List,
+      });
+      return;
+    }
+
+    await this.openInlineMenu(port.sender, true);
   }
 
   /**

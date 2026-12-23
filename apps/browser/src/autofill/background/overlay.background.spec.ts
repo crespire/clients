@@ -3848,6 +3848,45 @@ describe("OverlayBackground", () => {
           { frameId: 0 },
         );
       });
+
+      it("closes only the inline menu list if the list is visible, then opens it again on the next click", async () => {
+        overlayBackground["focusedFieldData"] = createFocusedFieldDataMock({
+          tabId: sender.tab.id,
+        });
+        overlayBackground["isInlineMenuButtonVisible"] = true;
+        overlayBackground["isInlineMenuListVisible"] = true;
+        tabsSendMessageSpy.mockClear();
+
+        sendPortMessage(buttonMessageConnectorSpy, {
+          command: "autofillInlineMenuButtonClicked",
+          portKey,
+        });
+        await flushPromises();
+
+        expect(tabsSendMessageSpy).toHaveBeenCalledTimes(1);
+        expect(tabsSendMessageSpy).toHaveBeenCalledWith(
+          sender.tab,
+          { command: "closeAutofillInlineMenu", overlayElement: AutofillOverlayElement.List },
+          { frameId: 0 },
+        );
+        expect(overlayBackground["isInlineMenuListVisible"]).toBe(false);
+        expect(overlayBackground["isInlineMenuButtonVisible"]).toBe(true);
+
+        sendPortMessage(buttonMessageConnectorSpy, {
+          command: "autofillInlineMenuButtonClicked",
+          portKey,
+        });
+        await flushPromises();
+
+        expect(tabsSendMessageSpy).toHaveBeenCalledWith(
+          sender.tab,
+          {
+            command: "appendAutofillInlineMenuToDom",
+            overlayElement: AutofillOverlayElement.List,
+          },
+          { frameId: 0 },
+        );
+      });
     });
     describe("handles menu position when input is focused", () => {
       it("sets button and menu width and position when non-multi-input totp field is focused", async () => {
@@ -4029,6 +4068,12 @@ describe("OverlayBackground", () => {
     });
 
     describe("autofillInlineMenuBlurred message handler", () => {
+      beforeEach(() => {
+        overlayBackground["focusedFieldData"] = createFocusedFieldDataMock({
+          tabId: sender.tab.id,
+        });
+      });
+
       it("sends a message to the inline menu list to check if the element is focused", async () => {
         sendPortMessage(buttonMessageConnectorSpy, {
           command: "autofillInlineMenuBlurred",
@@ -4038,6 +4083,23 @@ describe("OverlayBackground", () => {
 
         expect(listPortSpy.postMessage).toHaveBeenCalledWith({
           command: "checkAutofillInlineMenuListFocused",
+        });
+      });
+
+      it("sends a message to the inline menu button to check if the element is focused when the list is closed", async () => {
+        sendMockExtensionMessage(
+          { command: "autofillOverlayElementClosed", overlayElement: AutofillOverlayElement.List },
+          sender,
+        );
+
+        sendPortMessage(buttonMessageConnectorSpy, {
+          command: "autofillInlineMenuBlurred",
+          portKey,
+        });
+        await flushPromises();
+
+        expect(buttonPortSpy.postMessage).toHaveBeenCalledWith({
+          command: "checkAutofillInlineMenuButtonFocused",
         });
       });
     });
